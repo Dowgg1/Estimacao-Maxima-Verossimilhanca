@@ -1,0 +1,269 @@
+---
+title: "Estimação de Máxima Verossimilhança Utilizando Métodos Iterativos"
+author: "Douglas Oliveira"
+date: "`r format(Sys.Date(), '%d/%m/%Y')`"
+output:
+  rmdformats::readthedown:
+    toc_depth: 4
+lang: pt-BR
+---
+
+# Respostas
+
+## Questão 1
+
+### a)
+
+```         
+Valor estimado para alpha a partir do método EMV:  2.87
+Valor estimado para beta a partir do método EMV:  3.45
+```
+
+```         
+Já se considerarmos a amostra da gamma com shape (alpha) = 100 e scale (beta) = 80, temos o seguinte: 
+Valor estimado para alpha:  119.22
+Valor estimado para beta:  65.92
+```
+
+No caso da própria função de log-verossimilhança, eu fiz return(-lv) porque a função optim(), por padrão, realiza a minimização, e não a maximização, que procuramos.
+
+Além disso, podemos observar que para valores grandes de alpha e beta a estimação fica muito pior, já que assim a função fica mais achatada graficamente falando, o que dificulta de se encontrar de forma certeira o pico máximo.
+
+------------------------------------------------------------------------
+
+### b.1)
+
+Aqui foi feito um gráfico da log-verossimilhança $l(\alpha,\hat{\beta})$ em função de $\alpha$
+
+![](images/clipboard-1632038704.png)
+
+------------------------------------------------------------------------
+
+### b.2)
+
+Derivando a logverossimilhança em relação a beta e depois igualando a zero encontramos o EMV de beta para alpha fixo, que é $\hat{\beta} = \frac{\bar{z}}{\alpha}$ , foi usado z ao invés de x para não ter conflito com o outro código em que usei a variável x, mesmo motivo pelo qual usei alguns nomes diferentes como "alphaa".
+
+Além disso, para a construção desse e dos outros códigos, usei como auxílio o Gemini, obtendo também explicação detalhada e teórica de cada passo. Acredito ter entendido bem a lógica de como fazer tais cálculos e usar a função optim.
+
+Usando os a função optim, foram encontrados os seguintes valores:
+
+```         
+Estimativa de alpha (EMV):  119.24
+Estimativa de beta (EMV):  65.
+```
+
+------------------------------------------------------------------------
+
+## Questão 2
+
+### Exemplo 1
+
+Após as iterações usando o método de Newton-Raphson para a distribuição Cauchy, os resultados encontrados foram:
+
+```         
+Quantidade de iterações:  3
+Valor estimado para theta:  10.04
+```
+
+### Exemplo 2
+
+Após encontrar o EMV de $\theta$ para a distribuição linear dada, cuja média (uniforme) é $E[x] = 0$ , obtemos os seguintes resultados:\
+Podemos dizer que o EMV de $\theta$ condiz com o valor esperado.
+
+```         
+Iterações:  3
+Valor estimado para theta:  -0.00896
+```
+
+# Apêndice
+
+## Questão 1
+
+### Código usado em a)
+
+```{r eval=FALSE, results='asis'}
+set.seed(123)
+x <- rgamma(n = 50, shape = 3, scale = 4)
+logvero<- function(param){
+  alpha <- param[1]
+  beta <- param[2]
+  
+  if(alpha <= 0 || beta <= 0)
+    return(NA)
+  
+  lv <- sum((alpha - 1)*log(x) - x/beta - lgamma(alpha) - alpha*log(beta))
+  
+  return(-lv)
+}
+
+rstd <- optim(par = c(1, 1),
+              fn = logvero)
+
+cat("Valor estimado para alpha a partir do método EMV: ", rstd$par[1])
+cat("\nValor estimado para beta a partir do método EMV: ", rstd$par[2])
+
+```
+
+```{r eval=FALSE, results='asis'}
+set.seed(123)
+x <- rgamma(n = 50, shape = 100, scale = 80)
+logvero<- function(param){
+  alpha <- param[1]
+  beta <- param[2]
+  
+  if(alpha <= 0 || beta <= 0)
+    return(NA)
+  
+  lv <- sum((alpha - 1)*log(x) - x/beta - lgamma(alpha) - alpha*log(beta))
+  
+  return(-lv)
+}
+
+rstd <- optim(par = c(100, 80),
+              fn = logvero)
+
+cat("\nJá se considerarmos a amostra da gamma com shape (alpha) = 100
+    e scale (beta) = 80, temos o seguinte: ")
+cat("\nValor estimado para alpha: ", rstd$par[1])
+cat("\nValor estimado para beta: ", rstd$par[2])
+```
+
+### Código usado em b.1)
+
+```{r eval=FALSE, results='asis'}
+
+library(ggplot2)
+
+set.seed(123)
+y <- rgamma(n = 50, shape = 100, scale = 80)
+ybar <- mean(y)
+
+alphag <- seq(0.1, 600, by = 1)
+
+logvp <- function(alphag) {
+  if (alphag <= 0)
+    return(NA)
+  
+  betachp <- ybar / alphag
+  
+  lvp <- (alphag - 1) * sum(log(y)) - alphag * sum(y) / ybar - length(y) * lgamma(alphag) - 
+    alphag * length(y) * (log(ybar) - log(alphag))
+  
+  return(lvp)
+}
+
+logvalues <- sapply(alphag, logvp)
+
+df <- data.frame(a = alphag, logvero = logvalues)
+
+
+ggplot(df, aes(x = a, y = logvero)) +
+  geom_line(color = "blue", linewidth = 1) +
+  labs(title = "Log-verossimilhança em função de α",
+       x = expression(alpha),
+       y = expression(log~verossimilhanca)) +
+  theme_minimal() +
+  theme(plot.title = element_text(hjust = 0.5)) +
+  geom_point(aes(x = df$a[which.max(df$logvero)],
+                 y = max(df$logvero)), color = "red", size = 2)
+
+```
+
+### Código usado em b.2)
+
+```{r eval=FALSE, results='asis'}
+
+set.seed(123)
+z <- rgamma(n = 50, shape = 100, scale = 80)
+zbar <- mean(z)
+
+logvv <- function(alphaa){
+  if(alphaa <= 0)
+    return(NA)
+  
+  betachapeu <- zbar/alphaa 
+  
+  lvv <- (alphaa - 1)*sum(log(z)) - alphaa*sum(z)/zbar - length(z)*lgamma(alphaa) - alphaa*length(z)*(log(zbar) - log(alphaa))
+  return(-lvv) #porq optim minimiza por padrão
+}
+
+rsltd <- optim(par = 50,
+               fn = logvv,
+               method = "Brent",
+               lower = 0.1,
+               upper = 600)
+
+alphachapeu <- rsltd$par
+betachapeu <- zbar/alphachapeu
+
+cat("\nEstimativa de alpha (EMV): ", round(alphachapeu, 2))
+cat("\nEstimativa de beta (EMV): ", round(betachapeu, 2))
+```
+
+## Questão 2
+
+### Código usado no exemplo 1
+
+```{r eval=FALSE, results='asis'}
+set.seed(123)
+n <- 100
+thetav <- 10
+c <- thetav + rcauchy(n)
+
+s <- function(theta){
+  sum(2*(c - theta)/(1 + (c - theta)**2))
+}
+
+h <- function(theta){
+  sum(2*(1 - (c - theta)**2)/(1 + (c - theta)**2)**2)
+}
+
+theta <- mean(c)
+converg <- 0.000001
+itercount <- 0
+
+repeat{
+  itercount <- itercount + 1
+  thetanew <- theta + s(theta)/h(theta)
+  if(abs(thetanew - theta) < converg)
+    break
+  theta <- thetanew
+}
+
+cat("\nQuantidade de iterações: ", itercount)
+cat("\nValor estimado para theta: ", thetanew)
+
+```
+
+### Código usado no exemplo 2
+
+```{r eval=FALSE, results = 'asis'}
+set.seed(123)
+n <- 100
+
+p <- runif(n, -1, 1) #uniforme [-1, 1]
+
+s <- function(theta){
+  sum(p/(1 + theta*p))
+}
+
+h <- function(theta){
+  -sum((p**2)/(1 + theta*p)**2)
+}
+
+thetat <- 0
+converg1 <-  0.000001
+itercount1 <- 0
+
+repeat{
+  itercount1 <- itercount1 + 1
+  thetanew1 <- thetat - s(thetat)/h(thetat)
+  if(abs(thetanew1 - thetat) <= converg1)
+    break
+  thetat <- thetanew1
+}
+
+cat("\nIterações: ", itercount1)
+cat("\nValor estimado para theta: ", thetanew1)
+
+```
